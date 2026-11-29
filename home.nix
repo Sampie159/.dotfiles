@@ -40,7 +40,6 @@ in
     wl-clipboard
     wget
     clang
-    clang-tools
     pkgsCross.mingw-ucrt-x86_64.stdenv.cc
     gnumake
     gdb
