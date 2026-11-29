@@ -41,7 +41,7 @@ in
     wget
     clang
     clang-tools
-    pkgsCross.mingwW64.stdenv.cc # Windows headers and compiler defaults for both editors' clangd
+    pkgsCross.mingw-ucrt-x86_64.stdenv.cc
     gnumake
     gdb
     man-pages
