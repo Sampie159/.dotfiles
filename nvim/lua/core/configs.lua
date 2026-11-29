@@ -13,7 +13,6 @@ vim.o.hlsearch = false
 -- Enable mouse
 vim.o.mouse = 'a'
 
-vim.o.cindent = true
 vim.o.cino = "N-s,g0,:0,E-s,(0,P0,l0"
 
 -- Sync clipboard

@@ -7,6 +7,13 @@ vim.api.nvim_create_autocmd("FileType", {
             return
         end
 
-        pcall(vim.treesitter.start, args.buf, ft)
+        if not pcall(vim.treesitter.start, args.buf, ft) then
+            return
+        end
+
+        -- c/cpp keep cindent from their runtime indent scripts
+        if vim.bo[args.buf].indentexpr == "" and not vim.bo[args.buf].cindent then
+            vim.bo[args.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+        end
     end,
 })
