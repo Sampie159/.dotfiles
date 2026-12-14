@@ -135,13 +135,84 @@
   (setq vterm-toggle-fullscreen-p nil
         vterm-toggle-scope 'project))
 
+(defun devshell-emacs-entry (variable extension)
+  (if-let* ((config (getenv variable)))
+      (let ((entries (ignore-errors (json-parse-string config :array-type 'list))))
+        (if (hash-table-p entries)
+            (gethash extension entries 'missing)
+          (message "%s must be a JSON object" variable)
+          'missing))
+    'missing))
+
+(defun devshell-emacs-use-mode (entry extension)
+  (pcase entry
+    ('missing nil)
+    ((and `(,name ,prefix)
+          (guard (and (stringp name) (string-match-p "\\`[[:alnum:]_+-]+-mode\\'" name)
+                      (stringp prefix) (file-name-absolute-p prefix))))
+     (condition-case err
+         (let* ((mode (intern name))
+                (site-lisp (expand-file-name "share/emacs/site-lisp" prefix))
+                (libraries (append (file-expand-wildcards (expand-file-name "elpa/*" site-lisp))
+                                   (list site-lisp) load-path))
+                (grammars (cons (expand-file-name "lib" prefix) treesit-extra-load-path)))
+           (unless (file-directory-p site-lisp)
+             (error "Missing Emacs packages in %s" prefix))
+           (let ((load-path libraries)
+                 (treesit-extra-load-path grammars)
+                 (auto-mode-alist auto-mode-alist))
+             (unless (fboundp mode)
+               (load name nil t))
+             (funcall mode))
+           (setq-local load-path libraries treesit-extra-load-path grammars))
+       (error (message "EMACS_MODES .%s: %s" extension (error-message-string err)))))
+    (_ (message "Invalid EMACS_MODES entry for .%s" extension))))
+
+(defun devshell-emacs-start-lsp (entry extension)
+  (pcase entry
+    ('missing nil)
+    ((and `(,language ,program . ,args)
+          (guard (and (cl-every #'stringp (cl-list* language program args))
+                      (not (string-empty-p language))
+                      (not (string-empty-p program)))))
+     (if-let* ((executable (executable-find program)))
+         (let* ((command (cons executable args))
+                (client (intern (format "devshell-%s-%s" language
+                                        (secure-hash 'sha1 (prin1-to-string command))))))
+           (require 'lsp-mode)
+           (unless (gethash client lsp-clients)
+             (lsp-register-client
+              (make-lsp-client
+               :new-connection (lsp-stdio-connection command)
+               :activation-fn (lambda (_file _mode) (memq client lsp-enabled-clients))
+               :server-id client)))
+           (setq-local lsp-enabled-clients (list client)
+                       lsp-language-id-configuration
+                       (cons (cons major-mode language) lsp-language-id-configuration))
+           (unless lsp--buffer-deferred
+             (lsp-deferred)))
+       (message "EMACS_LSP executable not found on PATH: %s" program)))
+    (_ (message "Invalid EMACS_LSP entry for .%s" extension))))
+
+(defun lsp-devshell-maybe-start ()
+  "Set up the dev shell's editor support for an unrecognized file.
+EMACS_MODES maps extensions to [major mode, Nix Emacs package bundle].
+EMACS_LSP maps extensions to [language ID, executable, args...]."
+  (when-let* (((eq major-mode 'fundamental-mode))
+              (file buffer-file-name)
+              ((not (file-remote-p file)))
+              (extension (file-name-extension file)))
+    (let ((mode (devshell-emacs-entry "EMACS_MODES" extension))
+          (server (devshell-emacs-entry "EMACS_LSP" extension)))
+      (devshell-emacs-use-mode mode extension)
+      (devshell-emacs-start-lsp server extension))))
+
 (use-package lsp-mode
   :init
   (setq lsp-keymap-prefix "C-c l")
+  (add-hook 'find-file-hook #'lsp-devshell-maybe-start)
   :hook
-  ;; every file buffer tries lsp; it only starts servers whose binary is on PATH
-  ;; (envrc's buffer-local one by the time the deferred start runs), so a server
-  ;; from a devshell attaches without its language being listed here
+  ;; Defer until envrc has installed the dev shell's buffer-local PATH.
   (((prog-mode text-mode conf-mode) . (lambda () (when buffer-file-name (lsp-deferred))))
    (lsp-mode . lsp-enable-which-key-integration))
   :config
@@ -182,6 +253,18 @@
                     :multi-root t))
   (add-to-list 'lsp-language-id-configuration '(slang-mode . "slang"))
   :commands (lsp lsp-deferred))
+
+(use-package lsp-nix
+  :defer t
+  :custom
+  (lsp-nix-nixd-formatting-command ["nixfmt"])
+  (lsp-nix-nixd-nixpkgs-expr
+   "import (builtins.getFlake \"/home/sampie/.dotfiles\").inputs.nixpkgs { }")
+  (lsp-nix-nixd-nixos-options-expr
+   "(builtins.getFlake \"/home/sampie/.dotfiles\").nixosConfigurations.nixos.options")
+  (lsp-nix-nixd-home-manager-options-expr
+   (concat "(builtins.getFlake \"/home/sampie/.dotfiles\").nixosConfigurations.nixos"
+           ".options.home-manager.users.type.getSubOptions []")))
 
 (use-package lsp-ivy
   :commands lsp-ivy-workspace-symbol)

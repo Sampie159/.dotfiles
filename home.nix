@@ -252,6 +252,17 @@ in
     uris = [ "qemu:///system" ];
   };
 
+  xdg.mimeApps = {
+    enable = true;
+    defaultApplications = {
+      "text/plain" = "neovide.desktop";
+      "x-scheme-handler/claude-cli" = "claude-code-url-handler.desktop";
+      "x-scheme-handler/tg" = "org.telegram.desktop.desktop";
+      "x-scheme-handler/tonsite" = "org.telegram.desktop.desktop";
+      "x-scheme-handler/ton" = "org.telegram.desktop.desktop";
+    };
+  };
+
   xdg.configFile."Kvantum/kvantum.kvconfig".text = "theme=KvArcDark\n";
   xdg.configFile."kitty/main.conf".source = link "kitty/kitty.conf";
 
