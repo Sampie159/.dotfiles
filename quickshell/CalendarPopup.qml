@@ -11,6 +11,12 @@ PanelWindow {
     visible: false
     property date displayedMonth: new Date()
 
+    // MonthGrid's today role only refreshes when month/year change
+    SystemClock {
+        id: clock
+        precision: SystemClock.Hours
+    }
+
     function browse(offset) {
         displayedMonth = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth() + offset, 1);
     }
@@ -132,10 +138,11 @@ PanelWindow {
 
                 delegate: Text {
                     required property var model
+                    readonly property bool isToday: model.day === clock.date.getDate() && model.month === clock.date.getMonth() && model.year === clock.date.getFullYear()
                     text: model.day
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    color: model.today ? Wal.accent : model.month === grid.month ? Wal.textColor : Wal.muted
+                    color: isToday ? Wal.accent : model.month === grid.month ? Wal.textColor : Wal.muted
                     font.family: Wal.font
                     font.pixelSize: 12
                     Accessible.role: Accessible.StaticText
@@ -145,8 +152,8 @@ PanelWindow {
                         anchors.fill: parent
                         z: -1
                         radius: 2
-                        color: parent.model.today ? Wal.selection : "transparent"
-                        border.width: parent.model.today ? 1 : 0
+                        color: parent.isToday ? Wal.selection : "transparent"
+                        border.width: parent.isToday ? 1 : 0
                         border.color: Wal.accent
                     }
                 }
