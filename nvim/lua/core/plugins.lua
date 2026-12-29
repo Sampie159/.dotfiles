@@ -69,7 +69,7 @@ vim.keymap.set({ "n", "x" }, "ga.", "<cmd>TextCaseOpenTelescope<CR>", { desc = "
 ---@type CompileModeOpts
 vim.g.compile_mode = {
     input_word_completion = true,
-    baleia_setup = true,
+    ansi_color = { kind = "render" },
     bang_expansion = true,
     default_command = {
         c = "./build.sh",

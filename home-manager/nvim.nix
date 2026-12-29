@@ -55,8 +55,9 @@ in
         modus-themes-nvim
         neogit
         nightfly
-        nightfox-nvim
-        night-owl-nvim
+        (nightfox-nvim.overrideAttrs { nvimSkipModules = [ "nightfox.lib.vim.init" ]; })
+        # its r and vim queries use node types the current parsers dropped
+        (night-owl-nvim.overrideAttrs { postPatch = "rm after/queries/{r,vim}/highlights.scm"; })
         nvim-cmp
         nvim-lspconfig
         nvim-parinfer

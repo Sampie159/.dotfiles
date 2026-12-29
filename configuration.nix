@@ -93,8 +93,8 @@
   };
 
   virtualisation.libvirtd = {
-      enable = true;
-      qemu.vhostUserPackages = [ pkgs.virtiofsd ];
+    enable = true;
+    qemu.vhostUserPackages = [ pkgs.virtiofsd ];
   };
 
   users.users.sampie = {
@@ -180,6 +180,29 @@
 
   system.stateVersion = "26.05";
   nixpkgs.config.allowUnfree = true;
+
+  # build fixes; drop each once nixpkgs catches up.
+  nixpkgs.overlays = [
+    (_: prev: {
+      # devenv's nix 2.35 fork needs libgit2 1.x (fixed upstream in nixpkgs#607650).
+      devenv = prev.devenv.override {
+        nixVersions = prev.nixVersions // {
+          nixComponents_git = prev.nixVersions.nixComponents_git.overrideScope (
+            _: _: { inherit (prev) libgit2; }
+          );
+        };
+      };
+      # metadata name is "pywalfox", which fails nixpkgs' pname check.
+      pywalfox-native = prev.pywalfox-native.overrideAttrs { dontCheckPythonMetadata = true; };
+      # clang 23 dropped this builtin.
+      skia-aseprite = prev.skia-aseprite.overrideAttrs (old: {
+        postPatch = old.postPatch + ''
+          substituteInPlace modules/skcms/src/Transform_inl.h \
+            --replace-fail "__builtin_ia32_vcvtph2ps256((I16)half)" "(F)_mm256_cvtph_ps((__m128i)half)"
+        '';
+      });
+    })
+  ];
 
   nix = {
     settings = {
