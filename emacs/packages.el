@@ -45,7 +45,6 @@
    "h r r" '((lambda () (interactive)
                (load-file "~/.config/emacs/init.el"))
              :wk "Reload emacs config")
-   "l s" '(lsp-ivy-workspace-symbol :wk "Search workspace symbols")
    "c c" '(comment-line :wk "Comment lines")))
 
 (use-package sudo-edit
@@ -64,7 +63,7 @@
 
 (use-package glsl-mode)
 
-;; Do NOT load the bundled slang-lsp.el -- it wires slangd to eglot, not lsp-mode
+;; Do NOT load the bundled slang-lsp.el -- it wires slangd to eglot
 (use-package slang-mode
   :mode (("\\.slang\\'" . slang-mode)
          ("\\.sl\\'" . slang-mode)
@@ -83,16 +82,8 @@
 (use-package odin-mode
   :mode "\\.odin\\'")
 
-(use-package nix-ts-mode
+(use-package nix-mode
   :mode "\\.nix\\'")
-
-(use-package treesit-auto
-  :custom
-  ;; asks before compiling a grammar instead of silently pulling one at startup
-  (treesit-auto-install 'prompt)
-  :config
-  (treesit-auto-add-to-auto-mode-alist 'all)
-  (global-treesit-auto-mode))
 
 (use-package parinfer-rust-mode
   :config (setq parinfer-rust-preferred-mode 'smart)
@@ -154,120 +145,28 @@
          (let* ((mode (intern name))
                 (site-lisp (expand-file-name "share/emacs/site-lisp" prefix))
                 (libraries (append (file-expand-wildcards (expand-file-name "elpa/*" site-lisp))
-                                   (list site-lisp) load-path))
-                (grammars (cons (expand-file-name "lib" prefix) treesit-extra-load-path)))
+                                   (list site-lisp) load-path)))
            (unless (file-directory-p site-lisp)
              (error "Missing Emacs packages in %s" prefix))
            (let ((load-path libraries)
-                 (treesit-extra-load-path grammars)
                  (auto-mode-alist auto-mode-alist))
              (unless (fboundp mode)
                (load name nil t))
              (funcall mode))
-           (setq-local load-path libraries treesit-extra-load-path grammars))
+           (setq-local load-path libraries))
        (error (message "EMACS_MODES .%s: %s" extension (error-message-string err)))))
     (_ (message "Invalid EMACS_MODES entry for .%s" extension))))
 
-(defun devshell-emacs-start-lsp (entry extension)
-  (pcase entry
-    ('missing nil)
-    ((and `(,language ,program . ,args)
-          (guard (and (cl-every #'stringp (cl-list* language program args))
-                      (not (string-empty-p language))
-                      (not (string-empty-p program)))))
-     (if-let* ((executable (executable-find program)))
-         (let* ((command (cons executable args))
-                (client (intern (format "devshell-%s-%s" language
-                                        (secure-hash 'sha1 (prin1-to-string command))))))
-           (require 'lsp-mode)
-           (unless (gethash client lsp-clients)
-             (lsp-register-client
-              (make-lsp-client
-               :new-connection (lsp-stdio-connection command)
-               :activation-fn (lambda (_file _mode) (memq client lsp-enabled-clients))
-               :server-id client)))
-           (setq-local lsp-enabled-clients (list client)
-                       lsp-language-id-configuration
-                       (cons (cons major-mode language) lsp-language-id-configuration))
-           (unless lsp--buffer-deferred
-             (lsp-deferred)))
-       (message "EMACS_LSP executable not found on PATH: %s" program)))
-    (_ (message "Invalid EMACS_LSP entry for .%s" extension))))
-
-(defun lsp-devshell-maybe-start ()
-  "Set up the dev shell's editor support for an unrecognized file.
-EMACS_MODES maps extensions to [major mode, Nix Emacs package bundle].
-EMACS_LSP maps extensions to [language ID, executable, args...]."
+(defun devshell-emacs-maybe-use-mode ()
+  "Use the dev shell's major mode for an unrecognized file.
+EMACS_MODES maps extensions to [major mode, Nix Emacs package bundle]."
   (when-let* (((eq major-mode 'fundamental-mode))
               (file buffer-file-name)
               ((not (file-remote-p file)))
               (extension (file-name-extension file)))
-    (let ((mode (devshell-emacs-entry "EMACS_MODES" extension))
-          (server (devshell-emacs-entry "EMACS_LSP" extension)))
-      (devshell-emacs-use-mode mode extension)
-      (devshell-emacs-start-lsp server extension))))
+    (devshell-emacs-use-mode (devshell-emacs-entry "EMACS_MODES" extension) extension)))
 
-(use-package lsp-mode
-  :init
-  (setq lsp-keymap-prefix "C-c l")
-  (add-hook 'find-file-hook #'lsp-devshell-maybe-start)
-  :hook
-  ;; Defer until envrc has installed the dev shell's buffer-local PATH.
-  (((prog-mode text-mode conf-mode) . (lambda () (when buffer-file-name (lsp-deferred))))
-   (lsp-mode . lsp-enable-which-key-integration))
-  :config
-  (define-key lsp-mode-map (kbd "C-c l f") #'lsp-format-buffer)
-  (setq lsp-enable-on-type-formatting nil
-        ;; buffers with no server on PATH stay quiet: no download prompt, no warning
-        lsp-enable-suggest-server-download nil
-        lsp-warn-no-matched-clients nil
-        lsp-enable-snippet nil
-        lsp-inlay-hint-enable nil
-        lsp-diagnostics-provider :none
-        ;; corfu is the in-buffer completion UI here, not company
-        lsp-completion-provider :none
-        ;; server-driven highlighting layered on top of font-lock
-        lsp-semantic-tokens-enable t)
-  (lsp-register-client
-   (make-lsp-client :new-connection (lsp-stdio-connection "ols")
-                    :major-modes '(odin-mode)
-                    :server-id 'ols
-                    :multi-root t))
-  (add-to-list 'lsp-language-id-configuration '(odin-mode . "odin"))
-  (lsp-register-client
-   (make-lsp-client :new-connection (lsp-stdio-connection "glsl_analyzer")
-                    :major-modes '(glsl-mode)
-                    :server-id 'glsl-analyzer
-                    :multi-root t))
-  (add-to-list 'lsp-language-id-configuration '(glsl-mode . "glsl"))
-  (lsp-register-client
-   (make-lsp-client :new-connection (lsp-stdio-connection "zls")
-                    :major-modes '(zig-mode)
-                    :server-id 'zls
-                    :multi-root t))
-  (add-to-list 'lsp-language-id-configuration '(zig-mode . "zig"))
-  (lsp-register-client
-   (make-lsp-client :new-connection (lsp-stdio-connection "slangd")
-                    :major-modes '(slang-mode)
-                    :server-id 'slangd
-                    :multi-root t))
-  (add-to-list 'lsp-language-id-configuration '(slang-mode . "slang"))
-  :commands (lsp lsp-deferred))
-
-(use-package lsp-nix
-  :defer t
-  :custom
-  (lsp-nix-nixd-formatting-command ["nixfmt"])
-  (lsp-nix-nixd-nixpkgs-expr
-   "import (builtins.getFlake \"/home/sampie/.dotfiles\").inputs.nixpkgs { }")
-  (lsp-nix-nixd-nixos-options-expr
-   "(builtins.getFlake \"/home/sampie/.dotfiles\").nixosConfigurations.nixos.options")
-  (lsp-nix-nixd-home-manager-options-expr
-   (concat "(builtins.getFlake \"/home/sampie/.dotfiles\").nixosConfigurations.nixos"
-           ".options.home-manager.users.type.getSubOptions []")))
-
-(use-package lsp-ivy
-  :commands lsp-ivy-workspace-symbol)
+(add-hook 'find-file-hook #'devshell-emacs-maybe-use-mode)
 
 (use-package counsel
   :config (counsel-mode))
@@ -351,7 +250,7 @@ EMACS_LSP maps extensions to [language ID, executable, args...]."
   :hook ((sql-mode . sqlind-minor-mode)))
 
 ;; envrc must be the last global mode enabled, so its buffer-local env wins
-;; over every other mode's -- lsp-mode included, which spawns servers from PATH
+;; over every other mode's
 (use-package envrc
   :hook (after-init . envrc-global-mode))
 

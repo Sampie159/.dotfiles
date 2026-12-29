@@ -15,8 +15,6 @@
 
 (load custom-file 'noerror)
 
-(setq-default lsp-auto-guess-root t)
-
 (setq packages "~/.config/emacs/packages.el")
 (load-file packages)
 

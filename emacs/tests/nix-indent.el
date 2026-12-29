@@ -4,7 +4,7 @@
 ;; Types nixfmt-formatted code without indentation, then reindents it, and expects
 ;; nixfmt's layout both ways.
 
-(require 'nix-ts-mode)
+(require 'nix-mode)
 
 (defconst nix-indent-test--expected
   '("{"
@@ -56,7 +56,7 @@
 
 (let ((typed (mapcar #'string-trim nix-indent-test--expected)))
   (with-current-buffer (switch-to-buffer "test.nix")
-    (nix-ts-mode)
+    (nix-mode)
     (execute-kbd-macro (string-join typed "\r"))
     (nix-indent-test--check "typed")
     (erase-buffer)

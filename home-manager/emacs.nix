@@ -25,7 +25,6 @@ in
       [
         almost-mono-themes
         base16-theme
-        cmake-mode
         corfu
         counsel
         doom-themes
@@ -39,13 +38,12 @@ in
         highlight-numbers
         ivy
         kaolin-themes
-        lsp-ivy
-        lsp-mode
         lua-mode
         magit
+        markdown-mode
         modus-themes
         multiple-cursors
-        nix-ts-mode
+        nix-mode
         nofrils-acme-theme
         parchment-theme
         parinfer-rust-mode
@@ -58,16 +56,16 @@ in
         sudo-edit
         tao-theme
         transient
-        treesit-auto
         vterm
         vterm-toggle
         which-key
         zig-mode
-        (treesit-grammars.with-grammars (g: [
-          g.tree-sitter-go
-          g.tree-sitter-nix
-          g.tree-sitter-rust
-        ]))
+        # MELPA's cmake-mode fetches from gitlab.kitware.com, often unreachable; cmake ships the same file
+        (trivialBuild {
+          pname = "cmake-mode";
+          inherit (pkgs.cmake) version;
+          src = "${pkgs.cmake}/share/emacs/site-lisp";
+        })
       ]
       ++ map (fromInput epkgs) [
         "odin-mode"
