@@ -98,7 +98,7 @@
             (put-text-property pos next 'face nil)
             ;; `#if' looks like `if'
             (goto-char pos)
-            (when (and (eq face 'font-lock-preprocessor-face) (looking-at "[ \t]*#[ \t]*[a-z]+"))
+            (when (and (eq face 'font-lock-preprocessor-face) (looking-at "[ \t]*#[ \t]*[a-z_]+"))
               (put-text-property pos (min limit (match-end 0)) 'face 'font-lock-keyword-face)))
           (setq pos next))))
     (save-excursion
@@ -109,6 +109,13 @@
 
 (add-hook 'prog-mode-hook
           (lambda () (font-lock-add-keywords nil '((plain-code-fontify)) 'append)))
+
+;; odin-mode's keyword regexp needs a character before the keyword, so column 0
+;; ones lose their color when only their line is refontified
+(add-hook 'odin-mode-hook
+          (lambda ()
+            (font-lock-add-keywords
+             nil `((,(concat "^" (regexp-opt odin-keywords 'symbols)) . font-lock-keyword-face)))))
 
 ;; Nix indenting that follows nixfmt. Line based, so it also works on half-typed code.
 ;; ponytail: no /* */ comments and no nested quotes inside "${...}", add when a real file needs them

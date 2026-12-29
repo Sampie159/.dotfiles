@@ -35,4 +35,18 @@
           (should (= (length (cdr word)) 1))))
       (should (equal (cdr (assoc keyword words)) '(font-lock-keyword-face)))
       (should (equal (cdr (assoc literal words)) '(font-lock-constant-face))))))
+
+(ert-deftest plain-code-odin-keywords-survive-edits ()
+  (with-temp-buffer
+    (insert "package main\n\nimport \"core:fmt\"\n\ninit :: #force_inline proc() {}\n")
+    (odin-mode)
+    (font-lock-mode 1)
+    (font-lock-ensure)
+    (goto-char (point-min))
+    (search-forward "import")
+    (save-excursion
+      (font-lock-fontify-region (line-beginning-position) (line-end-position)))
+    (should (eq (get-text-property (1- (point)) 'face) 'font-lock-keyword-face))
+    (search-forward "#force_inline")
+    (should (eq (get-text-property (1- (point)) 'face) 'font-lock-keyword-face))))
 ;;; plain-code.el ends here
