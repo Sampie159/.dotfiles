@@ -79,6 +79,37 @@
 (add-hook 'emacs-lisp-mode-hook 'elisp-headandfoot)
 (add-hook 'prog-mode-hook (lambda () (setq truncate-lines t)))
 
+;; Modes color a name by context, so one symbol can get several colors.
+;; Color only what is recognizable everywhere, and leave names plain.
+(defconst plain-code-kept-faces "keyword\\|number\\|string\\|comment\\|doc\\|warning")
+(defconst plain-code-literals
+  (regexp-opt '("true" "false" "True" "False" "nil" "null" "NULL" "nullptr" "None"
+                "undefined" "NaN" "iota")
+              'symbols))
+
+(defun plain-code-fontify (limit)
+  "Strip faces up to LIMIT, except keywords, literals, numbers, strings and comments."
+  (let ((pos (point)) (case-fold-search nil))
+    (save-excursion
+      (while (< pos limit)
+        (let ((face (get-text-property pos 'face))
+              (next (next-single-property-change pos 'face nil limit)))
+          (when (and face (not (string-match-p plain-code-kept-faces (format "%s" face))))
+            (put-text-property pos next 'face nil)
+            ;; `#if' looks like `if'
+            (goto-char pos)
+            (when (and (eq face 'font-lock-preprocessor-face) (looking-at "[ \t]*#[ \t]*[a-z]+"))
+              (put-text-property pos (min limit (match-end 0)) 'face 'font-lock-keyword-face)))
+          (setq pos next))))
+    (save-excursion
+      (while (re-search-forward plain-code-literals limit t)
+        (unless (get-text-property (match-beginning 0) 'face)
+          (put-text-property (match-beginning 0) (match-end 0) 'face 'font-lock-constant-face)))))
+  nil)
+
+(add-hook 'prog-mode-hook
+          (lambda () (font-lock-add-keywords nil '((plain-code-fontify)) 'append)))
+
 ;; Nix indenting that follows nixfmt. Line based, so it also works on half-typed code.
 ;; ponytail: no /* */ comments and no nested quotes inside "${...}", add when a real file needs them
 (defconst nixfmt-indent--openers '("{" "[" "(" "<<" "let"))
