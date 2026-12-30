@@ -61,6 +61,9 @@
 (use-package cmake-mode
   :config (setq cmake-tab-width 4))
 
+(use-package meson-mode
+  :config (setq meson-indent-basic 4))
+
 (use-package glsl-mode)
 
 ;; Do NOT load the bundled slang-lsp.el -- it wires slangd to eglot
@@ -171,6 +174,38 @@ EMACS_MODES maps extensions to [major mode, Nix Emacs package bundle]."
 (use-package counsel
   :config (counsel-mode))
 
+(defun switch-themes (themes)
+  "Make THEMES the only enabled themes."
+  (unless (equal themes custom-enabled-themes)
+    (mapc #'disable-theme custom-enabled-themes)
+    ;; Loaded themes are only enabled, since reloading drops face overrides
+    (dolist (theme (reverse themes))
+      (if (custom-theme-p theme)
+          (enable-theme theme)
+        (load-theme theme t)))))
+
+(defun preview-theme ()
+  "Pick a theme, applying each candidate as it is selected.
+Quitting restores the previous themes."
+  (interactive)
+  (let ((old (copy-sequence custom-enabled-themes))
+        (themes (mapcar #'symbol-name (custom-available-themes)))
+        done)
+    (unwind-protect
+        (progn
+          (ivy-read "Theme: " themes
+                    :require-match t
+                    :preselect (symbol-name (car old))
+                    :caller 'preview-theme
+                    :update-fn
+                    (lambda ()
+                      (let ((theme (ivy-state-current ivy-last)))
+                        (when (member theme themes)
+                          (with-demoted-errors "Theme error: %S"
+                            (switch-themes (list (intern theme))))))))
+          (setq done t))
+      (unless done (switch-themes old)))))
+
 (use-package corfu
   :init (global-corfu-mode))
 
@@ -230,7 +265,8 @@ EMACS_MODES maps extensions to [major mode, Nix Emacs package bundle]."
   ;; :config (load-theme 'nofrils-acme))
 
 (use-package base16-theme
-  :config)
+  :config
+  (load-theme 'base16-arroz-con-dulce))
   ;; (load-theme 'base16-charcoal-light))
   ;; (load-theme 'base16-charcoal-dark))
 ;; (load-theme 'base16-ascendancy))
@@ -239,11 +275,11 @@ EMACS_MODES maps extensions to [major mode, Nix Emacs package bundle]."
   :custom
   (doom-themes-enable-bold t)
   :config
-  (load-theme 'doom-ayu-mirage)
+  ;; (load-theme 'doom-ayu-mirage)
   ;; ayu-mirage paints ivy's selected candidate with the default bg, hiding it
-  (custom-theme-set-faces
-   'doom-ayu-mirage
-   `(ivy-current-match ((t (:background ,(doom-color 'region) :extend t)))))
+  ;; (custom-theme-set-faces
+    ;; 'doom-ayu-mirage
+    ;;`(ivy-current-match ((t (:background ,(doom-color 'region) :extend t))))
   (doom-themes-org-config))
 
 (use-package sql-indent

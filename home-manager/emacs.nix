@@ -41,6 +41,7 @@ in
         lua-mode
         magit
         markdown-mode
+        meson-mode
         modus-themes
         multiple-cursors
         nix-mode
