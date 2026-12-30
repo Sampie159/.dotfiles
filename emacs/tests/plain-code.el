@@ -49,4 +49,26 @@
     (should (eq (get-text-property (1- (point)) 'face) 'font-lock-keyword-face))
     (search-forward "#force_inline")
     (should (eq (get-text-property (1- (point)) 'face) 'font-lock-keyword-face))))
+
+(ert-deftest plain-code-c-names-stay-plain-after-edits ()
+  (pcase-dolist
+      (`(,mode ,code)
+       '((c-mode "typedef struct arena {\n    u8* cur;\n} Arena;\n\nstatic Arena arena_begin(Arena* a) {\n    return (Arena) {\n        .cur = a->cur,\n    };\n}\n\nstatic void arena_end(Arena a) {\n    a.cur = 0;\n}\n")
+         (c++-mode "class Pool {\npublic:\n    Pool(int size);\n};\nPool::Pool(int size) {\n}\nstatic Item make_item(Pool &p) {\n}\n")
+         (glsl-mode "struct Light { vec3 color; };\nfloat scale(float v) { return v; }\nvoid main() { float k = scale(1.0); }\n")))
+    (with-temp-buffer
+      (insert code)
+      (funcall mode)
+      (font-lock-mode 1)
+      (font-lock-ensure)
+      (let ((lines (number-sequence 0 (count-lines (point-min) (point-max)))))
+        (dolist (line (append lines (reverse lines)))
+          (goto-char (point-min))
+          (forward-line line)
+          (font-lock-fontify-region (line-beginning-position) (line-end-position))
+          (goto-char (point-min))
+          (while (re-search-forward "\\_<[[:alpha:]_][[:alnum:]_]*\\_>" nil t)
+            (ert-info ((format "%s: %s after line %d" mode (match-string 0) line))
+              (should (memq (get-text-property (match-beginning 0) 'face)
+                            '(nil font-lock-keyword-face))))))))))
 ;;; plain-code.el ends here

@@ -2,7 +2,9 @@
 ;;; Commentary:
 ;;; Code:
 
-(setq font-lock-maximum-decoration t
+;; cc-mode's level 3 colors names past the region being refreshed, where
+;; plain-code-fontify has already run
+(setq font-lock-maximum-decoration '((c-mode . 2) (c++-mode . 2) (glsl-mode . 2) (t . t))
       inhibit-startup-message t)
 (tool-bar-mode -1)
 (menu-bar-mode -1)
