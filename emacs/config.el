@@ -25,8 +25,8 @@
 ;; (set-frame-font "JetBrainsMono Nerd Font 11" nil t)
 ;; (set-frame-font "InconsolataGo Nerd Font 13" nil t)
 (set-face-attribute 'default nil
-                    :family "Monaspace Krypton Var"
-                    :height 110
+                    :family "JetBrainsMono Nerd Font"
+                    :height 105
                     :weight 'bold)
 
 (add-to-list 'default-frame-alist '(alpha-background . 90))

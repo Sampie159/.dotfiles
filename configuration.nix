@@ -126,11 +126,11 @@
     monaspace
     liberation_ttf
     google-fonts
-    nerd-fonts.fira-code
     nerd-fonts.caskaydia-cove
     nerd-fonts.inconsolata
     nerd-fonts.jetbrains-mono
     nerd-fonts.symbols-only
+    nerd-fonts.iosevka
   ];
 
   qt = {
