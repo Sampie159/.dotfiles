@@ -219,7 +219,10 @@ Quitting restores the previous themes."
   :config
   (projectile-mode +1)
   (setq projectile-project-search-path '("~/projects/" "~/projects/saiyans/" "~/playgrounds/"))
-  (define-key projectile-mode-map (kbd "C-c p") 'projectile-command-map))
+  (define-key projectile-mode-map (kbd "C-c p") 'projectile-command-map)
+  ;; Prefer any other build system over nix.
+  (projectile-update-project-type 'nix :precedence 'low)
+  (projectile-update-project-type 'nix-flake :precedence 'low))
 
 (use-package multiple-cursors
   :config
